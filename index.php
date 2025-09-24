@@ -30,6 +30,18 @@ function timeAgo($datetime) {
     }
 }
 
+// Read font settings
+$settings_file = 'settings.json';
+$settings = json_decode(file_get_contents($settings_file), true) ?? [];
+$font_sizes = $settings['font_sizes'] ?? [
+    'category_title' => '1.125rem',
+    'content_title' => '1.125rem',
+    'content_description' => '0.875rem',
+    'content_url' => '0.75rem',
+    'added_time' => '0.6875rem',
+    'time_ago' => '0.6875rem'
+];
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -53,6 +65,14 @@ function timeAgo($datetime) {
             box-shadow: 0 6px 10px -2px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
         }
         .hidden-by-limit { display: none; }
+
+        /* Dynamic Font Sizes */
+        .category-title-text { font-size: <?php echo htmlspecialchars($font_sizes['category_title']); ?>; }
+        .content-title-text { font-size: <?php echo htmlspecialchars($font_sizes['content_title']); ?>; }
+        .content-description-text { font-size: <?php echo htmlspecialchars($font_sizes['content_description']); ?>; }
+        .content-url-text { font-size: <?php echo htmlspecialchars($font_sizes['content_url']); ?>; }
+        .added-time-text { font-size: <?php echo htmlspecialchars($font_sizes['added_time']); ?>; }
+        .time-ago-text { font-size: <?php echo htmlspecialchars($font_sizes['time_ago']); ?>; }
     </style>
 </head>
 <body class="bg-gray-100 flex flex-col min-h-screen font-sans">
@@ -179,7 +199,7 @@ function timeAgo($datetime) {
 
                     echo '<section class="bg-white rounded-lg shadow-md border border-gray-200 mb-6" data-category-name="' . htmlspecialchars($categoryName) . '">'; // Added data-category-name for sorting
                     echo '  <button type="button" class="w-full flex items-center justify-between px-4 py-3 text-left category-toggle focus:outline-none rounded-t-lg" data-category-section="' . htmlspecialchars($categoryName) . '" data-category-id="' . htmlspecialchars($catId) . '" style="background-color: ' . htmlspecialchars($headerBgColor) . '; color: ' . htmlspecialchars($headerTextColor) . ';">';
-                    echo '    <span class="text-lg font-semibold">' . htmlspecialchars($categoryName) . '</span>';
+                    echo '    <span class="category-title-text font-semibold">' . htmlspecialchars($categoryName) . '</span>';
                     echo '    <span class="text-sm opacity-90"><span class="category-count">' . count($catLinks) . '</span> items</span>';
                     echo '  </button>';
                     echo '  <div class="category-content px-4 py-4 hidden" data-category-content="' . htmlspecialchars($categoryName) . '">'; // Changed pb-4 to py-4
@@ -194,12 +214,12 @@ function timeAgo($datetime) {
                         echo '  <a href="' . $urlEsc . '" target="_blank" class="link-container link-card block pt-8 sm:pt-9 md:pt-10 p-4 sm:p-5 md:p-6 rounded-lg shadow-md hover:shadow-xl relative overflow-hidden" style="background-color: ' . htmlspecialchars($link['color']) . ';" data-category="' . htmlspecialchars($link['category'] ?? '') . '" data-title="' . htmlspecialchars($link['title']) . '" data-created-at="' . $createdTs . '" data-id="' . htmlspecialchars($link['id']) . '">';
                         echo '    <span class="absolute top-2 right-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-medium bg-black/30 text-white clicks-badge" title="Clicks">' . $clicks . '</span>';
                         echo '    <div>';
-                        echo '      <h2 class="text-lg sm:text-xl font-semibold text-white mb-2 break-words">' . htmlspecialchars($link['title']) . '</h2>';
-                        echo '      <p class="text-white text-xs sm:text-sm opacity-90 mb-3 break-words">' . nl2br(htmlspecialchars($link['description'] ?? '')) . '</p>';
+                        echo '      <h2 class="content-title-text font-semibold text-white mb-2 break-words">' . htmlspecialchars($link['title']) . '</h2>';
+                        echo '      <p class="content-description-text text-white opacity-90 mb-3 break-words">' . nl2br(htmlspecialchars($link['description'] ?? '')) . '</p>';
                         echo '    </div>';
-                        echo '    <p class="text-white text-[11px] sm:text-xs opacity-70 mt-auto break-all">' . $urlEsc . '</p>';
-                        echo '    <p class="text-white text-[11px] sm:text-xs opacity-60 mt-2">Added: ' . date('Y-m-d H:i', $createdTs ?: time()) . '</p>';
-                        echo '    <p class="text-white text-[11px] sm:text-xs opacity-60">(' . timeAgo($link['created_at'] ?? '') . ')</p>';
+                        echo '    <p class="content-url-text text-white opacity-70 mt-auto break-all">' . $urlEsc . '</p>';
+                        echo '    <p class="added-time-text text-white opacity-60 mt-2">Added: ' . date('Y-m-d H:i', $createdTs ?: time()) . '</p>';
+                        echo '    <p class="time-ago-text text-white opacity-60">(' . timeAgo($link['created_at'] ?? '') . ')</p>';
                         echo '  </a>';
                         // copy icon button
                         echo '  <button type="button" class="absolute top-2 left-2 bg-black/30 hover:bg-black/40 text-white rounded px-2 py-1 text-[10px] sm:text-xs copy-btn" data-url="' . $urlEsc . '" title="Copy URL">Copy</button>';

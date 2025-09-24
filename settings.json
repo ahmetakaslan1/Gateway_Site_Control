@@ -1,0 +1,10 @@
+{
+    "font_sizes": {
+        "category_title": "1.125rem",
+        "content_title": "1.125rem",
+        "content_description": "0.875rem",
+        "content_url": "0.75rem",
+        "added_time": "0.6875rem",
+        "time_ago": "0.6875rem"
+    }
+}

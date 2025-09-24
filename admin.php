@@ -244,356 +244,502 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
             header('Location: admin.php');
             exit;
         }
+
+        // --- Font Settings Logic ---
+        $settings_file = 'settings.json';
+        $settings = json_decode(file_get_contents($settings_file), true) ?? [];
+        $default_font_sizes = [
+            'category_title' => '1.125rem',
+            'content_title' => '1.125rem',
+            'content_description' => '0.875rem',
+            'content_url' => '0.75rem',
+            'added_time' => '0.6875rem',
+            'time_ago' => '0.6875rem'
+        ];
+
+        if (!isset($settings['font_sizes'])) {
+            $settings['font_sizes'] = $default_font_sizes;
+            file_put_contents($settings_file, json_encode($settings, JSON_PRETTY_PRINT));
+        }
+
+        if (isset($_POST['update_font_settings'])) {
+            foreach ($default_font_sizes as $key => $defaultValue) {
+                if (isset($_POST[$key . '_font_size'])) {
+                    $settings['font_sizes'][$key] = trim($_POST[$key . '_font_size']);
+                }
+            }
+            file_put_contents($settings_file, json_encode($settings, JSON_PRETTY_PRINT));
+            $font_message = "Font settings updated successfully!";
+            header('Location: admin.php');
+            exit;
+        }
+
+        if (isset($_POST['reset_font_settings'])) {
+            $settings['font_sizes'] = $default_font_sizes;
+            file_put_contents($settings_file, json_encode($settings, JSON_PRETTY_PRINT));
+            $font_message = "Font settings reset to defaults!";
+            header('Location: admin.php');
+            exit;
+        }
+
         // --- PHP Logic End ---
         ?>
 
         <?php if (isset($message)) { echo '<div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-6" role="alert"><span class="block sm:inline">' . $message . '</span></div>'; } ?>
         <?php if (isset($cat_message)) { echo '<div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-6" role="alert"><span class="block sm:inline">' . $cat_message . '</span></div>'; } ?>
+        <?php if (isset($font_message)) { echo '<div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-6" role="alert"><span class="block sm:inline">' . $font_message . '</span></div>'; } ?>
 
         <div class="mb-6 p-4 bg-gray-100 rounded-lg shadow-sm flex justify-around items-center text-gray-700 font-medium">
             <span>Total Categories: <span class="font-bold text-gray-800"><?php echo count($categories); ?></span></span>
             <span>Total Links: <span class="font-bold text-gray-800"><?php echo count($links); ?></span></span>
         </div>
 
-        <div class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8">
-            <h2 class="text-2xl font-bold text-gray-800 mb-5 border-b pb-3">Category Management</h2>
-            <form method="POST" action="admin.php" class="space-y-4">
-                <?php if ($edit_category): ?>
-                    <input type="hidden" name="cat_id" value="<?php echo htmlspecialchars($edit_category['id']); ?>">
-                <?php endif; ?>
-                <div>
-                    <label for="category_name" class="block text-gray-700 text-sm font-semibold mb-2">Category Name:</label>
-                    <input type="text" id="category_name" name="category_name" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent" value="<?php echo htmlspecialchars($edit_category['name'] ?? ''); ?>" required>
+        <!-- Font Settings Section -->
+        <div id="font-settings-section" class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8">
+            <button type="button" class="w-full flex items-center justify-between text-2xl font-bold text-gray-800 mb-5 border-b pb-3 collapsible-toggle" data-target="#font-settings-content" data-key="font-settings-open">
+                <div class="flex items-center">
+                    <span class="color-display w-6 h-6 rounded-full border border-gray-300 mr-3 cursor-pointer" data-key="font-settings-color" style="background-color: #000000;"></span>
+                    <span class="section-title" style="color: black;">Font Settings</span>
                 </div>
-                <div>
-                    <label for="category_color" class="block text-gray-700 text-sm font-semibold mb-2">Category Color (select or custom hex):</label>
-                    <select id="category_color" name="category_color" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent mb-2" onchange="toggleCustomCategoryColorInput()">
-                        <?php
-                        $colors_for_categories = [
-                            '#EF4444' => 'Red',
-                            '#F97316' => 'Orange',
-                            '#F59E0B' => 'Amber',
-                            '#EAB308' => 'Yellow',
-                            '#84CC16' => 'Lime',
-                            '#22C55E' => 'Green',
-                            '#10B981' => 'Emerald',
-                            '#06B6D4' => 'Cyan',
-                            '#0EA5E9' => 'Sky',
-                            '#3B82F6' => 'Blue',
-                            '#6366F1' => 'Indigo',
-                            '#8B5CF6' => 'Violet',
-                            '#A855F7' => 'Purple',
-                            '#D946EF' => 'Fuchsia',
-                            '#EC4899' => 'Pink',
-                            '#F43F5E' => 'Rose',
-                            '#6B7280' => 'Gray',
-                            '#1F2937' => 'Dark Gray',
-                            'custom' => 'Custom Color...'
-                        ];
-                        foreach ($colors_for_categories as $hex => $name) {
-                            $selected = (($edit_category['color'] ?? '') === $hex) ? 'selected' : '';
-                            echo '<option value="' . htmlspecialchars($hex) . '" ' . $selected . '>' . htmlspecialchars($name) . '</option>';
-                        }
-                        ?>
-                    </select>
-                    <input type="text" id="custom-category-color-input" name="custom_category_color" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent mt-2"
-                           placeholder="Enter custom color (e.g., #RRGGBB)" style="display: none;"
-                           value="<?php echo !in_array(($edit_category['color'] ?? ''), array_keys($colors_for_categories)) ? htmlspecialchars($edit_category['color'] ?? '') : ''; ?>">
-                </div>
-                <script>
-                    function toggleCustomCategoryColorInput() {
-                        const colorSelect = document.getElementById('category_color');
-                        const customColorInput = document.getElementById('custom-category-color-input');
-                        if (colorSelect.value === 'custom') {
-                            customColorInput.style.display = 'block';
-                            customColorInput.setAttribute('required', 'required');
-                        } else {
-                            customColorInput.style.display = 'none';
-                            customColorInput.removeAttribute('required');
-                            customColorInput.value = '';
-                        }
-                    }
-
-                    document.addEventListener('DOMContentLoaded', () => {
-                        const categoryColorSelect = document.getElementById('category_color');
-                        const editCategoryColor = "<?php echo htmlspecialchars($edit_category['color'] ?? ''); ?>";
-                        const predefinedCategoryColors = <?php echo json_encode(array_keys($colors_for_categories)); ?>;
-
-                        if (editCategoryColor && !predefinedCategoryColors.includes(editCategoryColor)) {
-                            categoryColorSelect.value = 'custom';
-                            toggleCustomCategoryColorInput();
-                            document.getElementById('custom-category-color-input').value = editCategoryColor;
-                        }
-                        toggleCustomCategoryColorInput();
-                    });
-                </script>
-                <button type="submit" name="<?php echo $edit_category ? 'update_category' : 'add_category'; ?>" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-md transition duration-200 mt-4">
-                    <?php echo $edit_category ? 'Update Category' : 'Add Category'; ?>
-                </button>
-            </form>
-
-            <div class="mt-8">
-                <h3 class="text-xl font-bold text-gray-800 mb-3">Existing Categories</h3>
-                <?php if (empty($categories)): ?>
-                    <p class="text-gray-600">No categories added yet.</p>
-                <?php else: ?>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full bg-white rounded-lg overflow-hidden">
-                            <thead class="bg-gray-200">
-                                <tr>
-                                    <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Category Name</th>
-                                    <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Color</th>
-                                    <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-200" id="categories-sortable">
-                                <?php foreach ($categories as $category): ?>
-                                    <tr class="hover:bg-gray-50" draggable="true" data-id="<?php echo htmlspecialchars($category['id']); ?>">
-                                        <td class="py-3 px-4 font-medium text-gray-800"><?php echo htmlspecialchars($category['name']); ?></td>
-                                        <td class="py-3 px-4">
-                                            <div class="w-5 h-5 rounded-full inline-block align-middle mr-2 border border-gray-300" style="background-color: <?php echo htmlspecialchars($category['color'] ?? ''); ?>;"></div>
-                                            <span class="text-xs text-gray-700"><?php echo htmlspecialchars($category['color'] ?? 'N/A'); ?></span>
-                                        </td>
-                                        <td class="py-3 px-4 whitespace-nowrap">
-                                            <a href="admin.php?edit_category=<?php echo htmlspecialchars($category['id']); ?>" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-1.5 px-3 rounded-md text-xs transition duration-200">Edit</a>
-                                            <a href="admin.php?delete_category=<?php echo htmlspecialchars($category['id']); ?>" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-1.5 px-3 rounded-md text-xs ml-2 transition duration-200" onclick="return confirm('Are you sure you want to delete this category? Links will keep their data but category will be cleared.');">Delete</a>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
+                <div class="color-palette hidden absolute z-10 bg-white shadow-lg rounded-md p-2 mt-1">
+                    <div class="flex space-x-2">
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-red-600" data-color="#DC2626"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-blue-600" data-color="#2563EB"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-green-600" data-color="#059669"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-black" data-color="#000000"></div>
                     </div>
-                <?php endif; ?>
+                </div>
+                <svg class="w-5 h-5 transition-transform transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+            </button>
+            <div id="font-settings-content" class="space-y-4 hidden">
+                <form method="POST" action="admin.php" class="space-y-4">
+                    <?php foreach ($default_font_sizes as $key => $defaultValue): ?>
+                        <div>
+                            <label for="<?php echo $key; ?>_font_size" class="block text-gray-700 text-sm font-semibold mb-2">
+                                <?php echo ucwords(str_replace('_', ' ', $key)); ?> Font Size:
+                                <span class="text-gray-500 text-xs">(Default: <?php echo htmlspecialchars($defaultValue); ?>)</span>
+                            </label>
+                            <input type="text" id="<?php echo $key; ?>_font_size" name="<?php echo $key; ?>_font_size"
+                                class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                value="<?php echo htmlspecialchars($settings['font_sizes'][$key] ?? $defaultValue); ?>" placeholder="e.g., 1rem, 16px, 1.2em">
+                        </div>
+                    <?php endforeach; ?>
+                    <button type="submit" name="update_font_settings" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-md transition duration-200 mt-4">Save Font Settings</button>
+                    <button type="submit" name="reset_font_settings" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 px-6 rounded-md transition duration-200 mt-2" onclick="return confirm('Are you sure you want to reset font settings to default?');">Reset to Defaults</button>
+                </form>
             </div>
         </div>
 
-        <div class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8">
-            <h2 class="text-2xl font-bold text-gray-800 mb-5 border-b pb-3"><?php echo $edit_link ? 'Edit Link' : 'Add New Link'; ?></h2>
-            <form method="POST" action="admin.php" class="space-y-4">
-                <?php if ($edit_link): ?>
-                    <input type="hidden" name="id" value="<?php echo htmlspecialchars($edit_link['id']); ?>">
-                <?php endif; ?>
-                <div>
-                    <label for="title" class="block text-gray-700 text-sm font-semibold mb-2">Title:</label>
-                    <input type="text" id="title" name="title" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent" value="<?php echo htmlspecialchars($edit_link['title'] ?? ''); ?>" required>
+        <!-- Category Management Section -->
+        <div id="category-management-section" class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8">
+            <button type="button" class="w-full flex items-center justify-between text-2xl font-bold text-gray-800 mb-5 border-b pb-3 collapsible-toggle" data-target="#category-management-content" data-key="category-management-open">
+                <div class="flex items-center">
+                    <span class="color-display w-6 h-6 rounded-full border border-gray-300 mr-3 cursor-pointer" data-key="category-management-color" style="background-color: #000000;"></span>
+                    <span class="section-title" style="color: black;">Category Management</span>
                 </div>
-                <div>
-                    <label for="description" class="block text-gray-700 text-sm font-semibold mb-2">Description:</label>
-                    <textarea id="description" name="description" rows="3" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"><?php echo htmlspecialchars($edit_link['description'] ?? ''); ?></textarea>
+                <div class="color-palette hidden absolute z-10 bg-white shadow-lg rounded-md p-2 mt-1">
+                    <div class="flex space-x-2">
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-red-600" data-color="#DC2626"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-blue-600" data-color="#2563EB"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-green-600" data-color="#059669"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-black" data-color="#000000"></div>
+                    </div>
                 </div>
-                <div>
-                    <label for="category" class="block text-gray-700 text-sm font-semibold mb-2">Category:</label>
-                    <select id="category" name="category" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                        <option value="">Select Category</option>
-                        <?php
-                        // Use the categories_data from above
-                        foreach ($categories as $category) {
-                            $selected = (($edit_link['category'] ?? '') === $category['name']) ? 'selected' : '';
-                            echo '<option value="' . htmlspecialchars($category['name']) . '" ' . $selected . '>' . htmlspecialchars($category['name']) . '</option>';
+                <svg class="w-5 h-5 transition-transform transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+            </button>
+            <div id="category-management-content" class="space-y-4 hidden">
+                <form method="POST" action="admin.php" class="space-y-4">
+                    <?php if ($edit_category): ?>
+                        <input type="hidden" name="cat_id" value="<?php echo htmlspecialchars($edit_category['id']); ?>">
+                    <?php endif; ?>
+                    <div>
+                        <label for="category_name" class="block text-gray-700 text-sm font-semibold mb-2">Category Name:</label>
+                        <input type="text" id="category_name" name="category_name" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent" value="<?php echo htmlspecialchars($edit_category['name'] ?? ''); ?>" required>
+                    </div>
+                    <div>
+                        <label for="category_color" class="block text-gray-700 text-sm font-semibold mb-2">Category Color (select or custom hex):</label>
+                        <select id="category_color" name="category_color" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent mb-2" onchange="toggleCustomCategoryColorInput()">
+                            <?php
+                            $colors_for_categories = [
+                                '#EF4444' => 'Red',
+                                '#F97316' => 'Orange',
+                                '#F59E0B' => 'Amber',
+                                '#EAB308' => 'Yellow',
+                                '#84CC16' => 'Lime',
+                                '#22C55E' => 'Green',
+                                '#10B981' => 'Emerald',
+                                '#06B6D4' => 'Cyan',
+                                '#0EA5E9' => 'Sky',
+                                '#3B82F6' => 'Blue',
+                                '#6366F1' => 'Indigo',
+                                '#8B5CF6' => 'Violet',
+                                '#A855F7' => 'Purple',
+                                '#D946EF' => 'Fuchsia',
+                                '#EC4899' => 'Pink',
+                                '#F43F5E' => 'Rose',
+                                '#6B7280' => 'Gray',
+                                '#1F2937' => 'Dark Gray',
+                                'custom' => 'Custom Color...'
+                            ];
+                            foreach ($colors_for_categories as $hex => $name) {
+                                $selected = (($edit_category['color'] ?? '') === $hex) ? 'selected' : '';
+                                echo '<option value="' . htmlspecialchars($hex) . '" ' . $selected . '>' . htmlspecialchars($name) . '</option>';
+                            }
+                            ?>
+                        </select>
+                        <input type="text" id="custom-category-color-input" name="custom_category_color" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent mt-2"
+                            placeholder="Enter custom color (e.g., #RRGGBB)" style="display: none;"
+                            value="<?php echo !in_array(($edit_category['color'] ?? ''), array_keys($colors_for_categories)) ? htmlspecialchars($edit_category['color'] ?? '') : ''; ?>">
+                    </div>
+                    <script>
+                        function toggleCustomCategoryColorInput() {
+                            const colorSelect = document.getElementById('category_color');
+                            const customColorInput = document.getElementById('custom-category-color-input');
+                            if (colorSelect.value === 'custom') {
+                                customColorInput.style.display = 'block';
+                                customColorInput.setAttribute('required', 'required');
+                            } else {
+                                customColorInput.style.display = 'none';
+                                customColorInput.removeAttribute('required');
+                                customColorInput.value = '';
+                            }
                         }
-                        ?>
-                    </select>
-                </div>
-                <div>
-                    <label for="url" class="block text-gray-700 text-sm font-semibold mb-2">URL:</label>
-                    <input type="url" id="url" name="url" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent" value="<?php echo htmlspecialchars($edit_link['url'] ?? ''); ?>" required>
-                </div>
-                <div>
-                    <label for="color" class="block text-gray-700 text-sm font-semibold mb-2">Color (select or custom hex):</label>
-                    <select id="color" name="color" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent mb-2" onchange="toggleCustomColorInput()">
-                        <?php
-                        $colors = [
-                            '#EF4444' => 'Red',
-                            '#F97316' => 'Orange',
-                            '#F59E0B' => 'Amber',
-                            '#EAB308' => 'Yellow',
-                            '#84CC16' => 'Lime',
-                            '#22C55E' => 'Green',
-                            '#10B981' => 'Emerald',
-                            '#06B6D4' => 'Cyan',
-                            '#0EA5E9' => 'Sky',
-                            '#3B82F6' => 'Blue',
-                            '#6366F1' => 'Indigo',
-                            '#8B5CF6' => 'Violet',
-                            '#A855F7' => 'Purple',
-                            '#D946EF' => 'Fuchsia',
-                            '#EC4899' => 'Pink',
-                            '#F43F5E' => 'Rose',
-                            '#6B7280' => 'Gray',
-                            '#1F2937' => 'Dark Gray',
-                            'custom' => 'Custom Color...'
-                        ];
-                        foreach ($colors as $hex => $name) {
-                            $selected = (($edit_link['color'] ?? '') === $hex) ? 'selected' : '';
-                            echo '<option value="' . htmlspecialchars($hex) . '" ' . $selected . '>' . htmlspecialchars($name) . '</option>';
-                        }
-                        ?>
-                    </select>
-                    <input type="text" id="custom-color-input" name="custom_color" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent mt-2"
-                           placeholder="Enter custom color (e.g., #RRGGBB)" style="display: none;"
-                           value="<?php echo !in_array(($edit_link['color'] ?? ''), array_keys($colors)) ? htmlspecialchars($edit_link['color'] ?? '') : ''; ?>">
-                </div>
-                <script>
-                    function toggleCustomColorInput() {
-                        const colorSelect = document.getElementById('color');
-                        const customColorInput = document.getElementById('custom-color-input');
-                        if (colorSelect.value === 'custom') {
-                            customColorInput.style.display = 'block';
-                            customColorInput.setAttribute('required', 'required');
-                        } else {
-                            customColorInput.style.display = 'none';
-                            customColorInput.removeAttribute('required');
-                            customColorInput.value = '';
-                        }
-                    }
 
-                    document.addEventListener('DOMContentLoaded', () => {
-                        const colorSelect = document.getElementById('color');
-                        const editColor = "<?php echo htmlspecialchars($edit_link['color'] ?? ''); ?>";
-                        const predefinedColors = <?php echo json_encode(array_keys($colors)); ?>;
+                        document.addEventListener('DOMContentLoaded', () => {
+                            const categoryColorSelect = document.getElementById('category_color');
+                            const editCategoryColor = "<?php echo htmlspecialchars($edit_category['color'] ?? ''); ?>";
+                            const predefinedCategoryColors = <?php echo json_encode(array_keys($colors_for_categories)); ?>;
 
-                        if (editColor && !predefinedColors.includes(editColor)) {
-                            colorSelect.value = 'custom';
+                            if (editCategoryColor && !predefinedCategoryColors.includes(editCategoryColor)) {
+                                categoryColorSelect.value = 'custom';
+                                toggleCustomCategoryColorInput();
+                                document.getElementById('custom-category-color-input').value = editCategoryColor;
+                            }
+                            toggleCustomCategoryColorInput();
+                        });
+                    </script>
+                    <button type="submit" name="<?php echo $edit_category ? 'update_category' : 'add_category'; ?>" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-md transition duration-200 mt-4">
+                        <?php echo $edit_category ? 'Update Category' : 'Add Category'; ?>
+                    </button>
+                </form>
+
+                <!-- Existing Categories Table (now collapsible) -->
+                <div id="existing-categories-section" class="mt-4">
+                    <h3 class="text-xl font-bold text-gray-800 mb-3 collapsible-toggle" data-target="#existing-categories-content" data-key="existing-categories-open">
+                        Existing Categories <svg class="w-4 h-4 inline-block ml-1 transition-transform transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                    </h3>
+                    <div id="existing-categories-content" class="overflow-x-auto hidden">
+                        <?php if (empty($categories)): ?>
+                            <p class="text-gray-600">No categories added yet.</p>
+                        <?php else: ?>
+                            <table class="min-w-full bg-white rounded-lg overflow-hidden">
+                                <thead class="bg-gray-200">
+                                    <tr>
+                                        <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Category Name</th>
+                                        <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Color</th>
+                                        <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-200" id="categories-sortable">
+                                    <?php foreach ($categories as $category): ?>
+                                        <tr class="hover:bg-gray-50" draggable="true" data-id="<?php echo htmlspecialchars($category['id']); ?>">
+                                            <td class="py-3 px-4 font-medium text-gray-800"><?php echo htmlspecialchars($category['name']); ?></td>
+                                            <td class="py-3 px-4">
+                                                <div class="w-5 h-5 rounded-full inline-block align-middle mr-2 border border-gray-300" style="background-color: <?php echo htmlspecialchars($category['color'] ?? ''); ?>;"></div>
+                                                <span class="text-xs text-gray-700"><?php echo htmlspecialchars($category['color'] ?? 'N/A'); ?></span>
+                                            </td>
+                                            <td class="py-3 px-4 whitespace-nowrap">
+                                                <a href="admin.php?edit_category=<?php echo htmlspecialchars($category['id']); ?>" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-1.5 px-3 rounded-md text-xs transition duration-200">Edit</a>
+                                                <a href="admin.php?delete_category=<?php echo htmlspecialchars($category['id']); ?>" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-1.5 px-3 rounded-md text-xs ml-2 transition duration-200" onclick="return confirm('Are you sure you want to delete this category? Links will keep their data but category will be cleared.');">Delete</a>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add/Edit Link Section -->
+        <div id="add-edit-link-section" class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8">
+            <button type="button" class="w-full flex items-center justify-between text-2xl font-bold text-gray-800 mb-5 border-b pb-3 collapsible-toggle" data-target="#add-edit-link-content" data-key="add-edit-link-open">
+                <div class="flex items-center">
+                    <span class="color-display w-6 h-6 rounded-full border border-gray-300 mr-3 cursor-pointer" data-key="add-edit-link-color" style="background-color: #000000;"></span>
+                    <span class="section-title" style="color: black;"><?php echo $edit_link ? 'Edit Link' : 'Add New Link'; ?></span>
+                </div>
+                <div class="color-palette hidden absolute z-10 bg-white shadow-lg rounded-md p-2 mt-1">
+                    <div class="flex space-x-2">
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-red-600" data-color="#DC2626"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-blue-600" data-color="#2563EB"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-green-600" data-color="#059669"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-black" data-color="#000000"></div>
+                    </div>
+                </div>
+                <svg class="w-5 h-5 transition-transform transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+            </button>
+            <div id="add-edit-link-content" class="space-y-4 hidden">
+                <form method="POST" action="admin.php" class="space-y-4">
+                    <?php if ($edit_link): ?>
+                        <input type="hidden" name="id" value="<?php echo htmlspecialchars($edit_link['id']); ?>">
+                    <?php endif; ?>
+                    <div>
+                        <label for="title" class="block text-gray-700 text-sm font-semibold mb-2">Title:</label>
+                        <input type="text" id="title" name="title" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent" value="<?php echo htmlspecialchars($edit_link['title'] ?? ''); ?>" required>
+                    </div>
+                    <div>
+                        <label for="description" class="block text-gray-700 text-sm font-semibold mb-2">Description:</label>
+                        <textarea id="description" name="description" rows="3" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"><?php echo htmlspecialchars($edit_link['description'] ?? ''); ?></textarea>
+                    </div>
+                    <div>
+                        <label for="category" class="block text-gray-700 text-sm font-semibold mb-2">Category:</label>
+                        <select id="category" name="category" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="">Select Category</option>
+                            <?php
+                            // Use the categories_data from above
+                            foreach ($categories as $category) {
+                                $selected = (($edit_link['category'] ?? '') === $category['name']) ? 'selected' : '';
+                                echo '<option value="' . htmlspecialchars($category['name']) . '" ' . $selected . '>' . htmlspecialchars($category['name']) . '</option>';
+                            }
+                            ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="url" class="block text-gray-700 text-sm font-semibold mb-2">URL:</label>
+                        <input type="url" id="url" name="url" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent" value="<?php echo htmlspecialchars($edit_link['url'] ?? ''); ?>" required>
+                    </div>
+                    <div>
+                        <label for="color" class="block text-gray-700 text-sm font-semibold mb-2">Color (select or custom hex):</label>
+                        <select id="color" name="color" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent mb-2" onchange="toggleCustomColorInput()">
+                            <?php
+                            $colors = [
+                                '#EF4444' => 'Red',
+                                '#F97316' => 'Orange',
+                                '#F59E0B' => 'Amber',
+                                '#EAB308' => 'Yellow',
+                                '#84CC16' => 'Lime',
+                                '#22C55E' => 'Green',
+                                '#10B981' => 'Emerald',
+                                '#06B6D4' => 'Cyan',
+                                '#0EA5E9' => 'Sky',
+                                '#3B82F6' => 'Blue',
+                                '#6366F1' => 'Indigo',
+                                '#8B5CF6' => 'Violet',
+                                '#A855F7' => 'Purple',
+                                '#D946EF' => 'Fuchsia',
+                                '#EC4899' => 'Pink',
+                                '#F43F5E' => 'Rose',
+                                '#6B7280' => 'Gray',
+                                '#1F2937' => 'Dark Gray',
+                                'custom' => 'Custom Color...'
+                            ];
+                            foreach ($colors as $hex => $name) {
+                                $selected = (($edit_link['color'] ?? '') === $hex) ? 'selected' : '';
+                                echo '<option value="' . htmlspecialchars($hex) . '" ' . $selected . '>' . htmlspecialchars($name) . '</option>';
+                            }
+                            ?>
+                        </select>
+                        <input type="text" id="custom-color-input" name="custom_color" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent mt-2"
+                            placeholder="Enter custom color (e.g., #RRGGBB)" style="display: none;"
+                            value="<?php echo !in_array(($edit_link['color'] ?? ''), array_keys($colors)) ? htmlspecialchars($edit_link['color'] ?? '') : ''; ?>">
+                    </div>
+                    <script>
+                        function toggleCustomColorInput() {
+                            const colorSelect = document.getElementById('color');
+                            const customColorInput = document.getElementById('custom-color-input');
+                            if (colorSelect.value === 'custom') {
+                                customColorInput.style.display = 'block';
+                                customColorInput.setAttribute('required', 'required');
+                            } else {
+                                customColorInput.style.display = 'none';
+                                customColorInput.removeAttribute('required');
+                                customColorInput.value = '';
+                            }
+                        }
+
+                        document.addEventListener('DOMContentLoaded', () => {
+                            const colorSelect = document.getElementById('color');
+                            const editColor = "<?php echo htmlspecialchars($edit_link['color'] ?? ''); ?>";
+                            const predefinedColors = <?php echo json_encode(array_keys($colors)); ?>;
+
+                            if (editColor && !predefinedColors.includes(editColor)) {
+                                colorSelect.value = 'custom';
+                                toggleCustomColorInput();
+                                document.getElementById('custom-color-input').value = editColor;
+                            }
                             toggleCustomColorInput();
-                            document.getElementById('custom-color-input').value = editColor;
-                        }
-                        toggleCustomColorInput();
-                    });
-                </script>
-                <button type="submit" name="<?php echo $edit_link ? 'update_link' : 'add_link'; ?>" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-md transition duration-200 mt-4">
-                    <?php echo $edit_link ? 'Update Link' : 'Add Link'; ?>
-                </button>
-                <div class="mt-3 text-sm text-gray-600">
-                    <span>Need a color? Use the color picker: </span>
-                    <a href="https://htmlcolorcodes.com/" target="_blank" rel="noopener" class="text-blue-600 hover:text-blue-800 underline">htmlcolorcodes.com</a>
-                </div>
-            </form>
+                        });
+                    </script>
+                    <button type="submit" name="<?php echo $edit_link ? 'update_link' : 'add_link'; ?>" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-md transition duration-200 mt-4">
+                        <?php echo $edit_link ? 'Update Link' : 'Add Link'; ?>
+                    </button>
+                    <div class="mt-3 text-sm text-gray-600">
+                        <span>Need a color? Use the color picker: </span>
+                        <a href="https://htmlcolorcodes.com/" target="_blank" rel="noopener" class="text-blue-600 hover:text-blue-800 underline">htmlcolorcodes.com</a>
+                    </div>
+                </form>
+            </div>
         </div>
 
-        <div class="bg-gray-50 p-6 rounded-lg shadow-inner">
-            <h2 class="text-2xl font-bold text-gray-800 mb-5 border-b pb-3">Existing Links</h2>
-            <?php if (empty($links)): ?>
-                <p class="text-gray-600">No links added yet.</p>
-            <?php else:
-                // Group links by category
-                $categorizedLinks = [];
-                foreach ($links as $link) {
-                    $categoryName = $link['category'] ?? 'Uncategorized';
-                    if (!isset($categorizedLinks[$categoryName])) {
-                        $categorizedLinks[$categoryName] = [];
-                    }
-                    $categorizedLinks[$categoryName][] = $link;
-                }
-
-                // Sort categories based on their order in $categories array
-                $sortedCategoryNames = array_map(fn($cat) => $cat['name'], $categories);
-                // Add 'Uncategorized' to the end if it exists and wasn't a formal category
-                if (isset($categorizedLinks['Uncategorized']) && !in_array('Uncategorized', $sortedCategoryNames)) {
-                    $sortedCategoryNames[] = 'Uncategorized';
-                }
-
-                foreach ($sortedCategoryNames as $categoryName):
-                    if (!isset($categorizedLinks[$categoryName])) continue; // Skip if category has no links
-
-                    $catLinks = $categorizedLinks[$categoryName];
-                    $catId = '';
-                    $catColor = '#6B7280'; // Default gray for uncategorized or if color is missing
-
-                    foreach ($categories as $c) {
-                        if (($c['name'] ?? '') === $categoryName) {
-                            $catId = $c['id'] ?? '';
-                            $catColor = $c['color'] ?? '';
-                            break;
+        <!-- Existing Links Section -->
+        <div id="existing-links-section" class="bg-gray-50 p-6 rounded-lg shadow-inner">
+            <button type="button" class="w-full flex items-center justify-between text-2xl font-bold text-gray-800 mb-5 border-b pb-3 collapsible-toggle" data-target="#existing-links-content" data-key="existing-links-open">
+                <div class="flex items-center">
+                    <span class="color-display w-6 h-6 rounded-full border border-gray-300 mr-3 cursor-pointer" data-key="existing-links-color" style="background-color: #000000;"></span>
+                    <span class="section-title" style="color: black;">Existing Links</span>
+                </div>
+                <div class="color-palette hidden absolute z-10 bg-white shadow-lg rounded-md p-2 mt-1">
+                    <div class="flex space-x-2">
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-red-600" data-color="#DC2626"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-blue-600" data-color="#2563EB"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-green-600" data-color="#059669"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-black" data-color="#000000"></div>
+                    </div>
+                </div>
+                <svg class="w-5 h-5 transition-transform transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+            </button>
+            <div id="existing-links-content" class="space-y-4 hidden">
+                <?php if (empty($links)): ?>
+                    <p class="text-gray-600">No links added yet.</p>
+                <?php else:
+                    // Group links by category
+                    $categorizedLinks = [];
+                    foreach ($links as $link) {
+                        $categoryName = $link['category'] ?? 'Uncategorized';
+                        if (!isset($categorizedLinks[$categoryName])) {
+                            $categorizedLinks[$categoryName] = [];
                         }
+                        $categorizedLinks[$categoryName][] = $link;
                     }
 
-                    $headerBgColor = $catColor ? $catColor : '#6B7280'; // Use category color or default gray
-                    $headerTextColor = (empty($catColor) || $catColor === '#6B7280' || $catColor === '#1F2937') ? '#ffffff' : '#1F2937'; // White for dark, dark for light
+                    // Sort categories based on their order in $categories array
+                    $sortedCategoryNames = array_map(fn($cat) => $cat['name'], $categories);
+                    // Add 'Uncategorized' to the end if it exists and wasn't a formal category
+                    if (isset($categorizedLinks['Uncategorized']) && !in_array('Uncategorized', $sortedCategoryNames)) {
+                        $sortedCategoryNames[] = 'Uncategorized';
+                    }
 
-                    // Allow dropping links on category headers
-                    echo '<section class="bg-white rounded-lg shadow-md border border-gray-200 mb-6 dropzone-category" data-category-name="' . htmlspecialchars($categoryName) . '" data-category-id="' . htmlspecialchars($catId) . '" style="border-color:' . htmlspecialchars($headerBgColor) . ';">';
-                    echo '  <button type="button" class="w-full flex items-center justify-between px-4 py-3 text-left category-toggle-admin focus:outline-none rounded-t-lg" data-category-section-toggle="' . htmlspecialchars($categoryName) . '" style="background-color: ' . htmlspecialchars($headerBgColor) . '; color: ' . htmlspecialchars($headerTextColor) . ';">';
-                    echo '    <span class="text-lg font-semibold">' . htmlspecialchars($categoryName) . '</span>';
-                    echo '    <span class="text-sm opacity-90"><span class="category-link-count-admin">' . count($catLinks) . '</span> items</span>';
-                    echo '  </button>';
-                    echo '  <div class="category-content-admin px-4 py-4 hidden" data-category-content-admin="' . htmlspecialchars($categoryName) . '">';
-                    echo '    <div class="overflow-x-auto">';
-                    echo '      <table class="min-w-full bg-white rounded-lg overflow-hidden">';
-                    echo '        <thead class="bg-gray-100">';
-                    echo '          <tr>';
-                    echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Title</th>';
-                    echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Description</th>';
-                    echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Category</th>';
-                    echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">URL</th>';
-                    echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Color</th>';
-                    echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Added On</th>';
-                    echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Clicks</th>';
-                    echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>';
-                    echo '          </tr>';
-                    echo '        </thead>';
-                    echo '        <tbody class="divide-y divide-gray-200 links-sortable-by-category" id="links-sortable-' . htmlspecialchars($catId ?: $categoryName) . '">';
-                    foreach ($catLinks as $link): ?>
-                        <tr class="hover:bg-gray-50" draggable="true" data-id="<?php echo htmlspecialchars($link['id']); ?>">
-                            <td class="py-3 px-4 font-medium text-gray-800"><?php echo htmlspecialchars($link['title']); ?></td>
-                            <td class="py-3 px-4 text-sm text-gray-600"><?php echo nl2br(htmlspecialchars($link['description'] ?? '')); ?></td>
-                            <td class="py-3 px-4 text-sm text-gray-600"><?php echo htmlspecialchars($link['category'] ?? 'N/A'); ?></td>
-                            <td class="py-3 px-4"><a href="<?php echo htmlspecialchars($link['url']); ?>" target="_blank" class="text-blue-600 hover:text-blue-800 hover:underline text-sm"><?php echo htmlspecialchars($link['url']); ?></a></td>
-                            <td class="py-3 px-4">
-                                <div class="w-5 h-5 rounded-full inline-block align-middle mr-2 border border-gray-300" style="background-color: <?php echo htmlspecialchars($link['color']); ?>;"></div>
-                                <span class="text-xs text-gray-700"><?php echo htmlspecialchars($link['color']); ?></span>
-                            </td>
-                            <td class="py-3 px-4 text-sm text-gray-600"><?php echo date('Y-m-d', strtotime($link['created_at'] ?? '')); ?></td>
-                            <td class="py-3 px-4 text-sm text-gray-600"><?php echo htmlspecialchars($link['clicks'] ?? 0); ?></td>
-                            <td class="py-3 px-4 whitespace-nowrap">
-                                <a href="admin.php?edit=<?php echo htmlspecialchars($link['id']); ?>" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-1.5 px-3 rounded-md text-xs transition duration-200">Edit</a>
-                                <form method="POST" action="admin.php" class="inline-block ml-2" onsubmit="return confirm('Are you sure you want to delete this link?');">
-                                    <input type="hidden" name="delete_link" value="true">
-                                    <input type="hidden" name="link_id" value="<?php echo htmlspecialchars($link['id']); ?>">
-                                    <button type="submit" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-1.5 px-3 rounded-md text-xs transition duration-200">Delete</button>
-                                </form>
-                            </td>
-                        </tr>
-                    <?php endforeach;
-                    echo '        </tbody>';
-                    echo '      </table>';
-                    echo '    </div>';
-                    echo '  </div>';
-                    echo '</section>';
-                endforeach;
-            endif; ?>
+                    foreach ($sortedCategoryNames as $categoryName):
+                        if (!isset($categorizedLinks[$categoryName])) continue; // Skip if category has no links
+
+                        $catLinks = $categorizedLinks[$categoryName];
+                        $catId = '';
+                        $catColor = '#6B7280'; // Default gray for uncategorized or if color is missing
+
+                        foreach ($categories as $c) {
+                            if (($c['name'] ?? '') === $categoryName) {
+                                $catId = $c['id'] ?? '';
+                                $catColor = $c['color'] ?? '';
+                                break;
+                            }
+                        }
+
+                        $headerBgColor = $catColor ? $catColor : '#6B7280'; // Use category color or default gray
+                        $headerTextColor = (empty($catColor) || $catColor === '#6B7280' || $catColor === '#1F2937') ? '#ffffff' : '#1F2937'; // White for dark, dark for light
+
+                        // Allow dropping links on category headers
+                        echo '<section class="bg-white rounded-lg shadow-md border border-gray-200 mb-6 dropzone-category" data-category-name="' . htmlspecialchars($categoryName) . '" data-category-id="' . htmlspecialchars($catId) . '" style="border-color:' . htmlspecialchars($headerBgColor) . ';">';
+                        echo '  <button type="button" class="w-full flex items-center justify-between px-4 py-3 text-left category-toggle-admin focus:outline-none rounded-t-lg" data-category-section-toggle="' . htmlspecialchars($categoryName) . '" style="background-color: ' . htmlspecialchars($headerBgColor) . '; color: ' . htmlspecialchars($headerTextColor) . ';">';
+                        echo '    <span class="text-lg font-semibold">' . htmlspecialchars($categoryName) . '</span>';
+                        echo '    <span class="text-sm opacity-90"><span class="category-link-count-admin">' . count($catLinks) . '</span> items</span>';
+                        echo '  </button>';
+                        echo '  <div class="category-content-admin px-4 py-4 hidden" data-category-content-admin="' . htmlspecialchars($categoryName) . '">';
+                        echo '    <div class="overflow-x-auto">';
+                        echo '      <table class="min-w-full bg-white rounded-lg overflow-hidden">';
+                        echo '        <thead class="bg-gray-100">';
+                        echo '          <tr>';
+                        echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Title</th>';
+                        echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Description</th>';
+                        echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Category</th>';
+                        echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">URL</th>';
+                        echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Color</th>';
+                        echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Added On</th>';
+                        echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Clicks</th>';
+                        echo '            <th class="py-3 px-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>';
+                        echo '          </tr>';
+                        echo '        </thead>';
+                        echo '        <tbody class="divide-y divide-gray-200 links-sortable-by-category" id="links-sortable-' . htmlspecialchars($catId ?: $categoryName) . '">';
+                        foreach ($catLinks as $link): ?>
+                            <tr class="hover:bg-gray-50" draggable="true" data-id="<?php echo htmlspecialchars($link['id']); ?>">
+                                <td class="py-3 px-4 font-medium text-gray-800"><?php echo htmlspecialchars($link['title']); ?></td>
+                                <td class="py-3 px-4 text-sm text-gray-600"><?php echo nl2br(htmlspecialchars($link['description'] ?? '')); ?></td>
+                                <td class="py-3 px-4 text-sm text-gray-600"><?php echo htmlspecialchars($link['category'] ?? 'N/A'); ?></td>
+                                <td class="py-3 px-4"><a href="<?php echo htmlspecialchars($link['url']); ?>" target="_blank" class="text-blue-600 hover:text-blue-800 hover:underline text-sm"><?php echo htmlspecialchars($link['url']); ?></a></td>
+                                <td class="py-3 px-4">
+                                    <div class="w-5 h-5 rounded-full inline-block align-middle mr-2 border border-gray-300" style="background-color: <?php echo htmlspecialchars($link['color']); ?>;"></div>
+                                    <span class="text-xs text-gray-700"><?php echo htmlspecialchars($link['color']); ?></span>
+                                </td>
+                                <td class="py-3 px-4 text-sm text-gray-600"><?php echo date('Y-m-d', strtotime($link['created_at'] ?? '')); ?></td>
+                                <td class="py-3 px-4 text-sm text-gray-600"><?php echo htmlspecialchars($link['clicks'] ?? 0); ?></td>
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    <a href="admin.php?edit=<?php echo htmlspecialchars($link['id']); ?>" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-1.5 px-3 rounded-md text-xs transition duration-200">Edit</a>
+                                    <form method="POST" action="admin.php" class="inline-block ml-2" onsubmit="return confirm('Are you sure you want to delete this link?');">
+                                        <input type="hidden" name="delete_link" value="true">
+                                        <input type="hidden" name="link_id" value="<?php echo htmlspecialchars($link['id']); ?>">
+                                        <button type="submit" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-1.5 px-3 rounded-md text-xs transition duration-200">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach;
+                        echo '        </tbody>';
+                        echo '      </table>';
+                        echo '    </div>';
+                        echo '  </div>';
+                        echo '</section>';
+                    endforeach;
+                endif; ?>
+            </div>
         </div>
 
-        <div class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8">
-            <h2 class="text-2xl font-bold text-gray-800 mb-5 border-b pb-3">Data Import / Export</h2>
-            <div class="space-y-4">
-                <div>
-                    <h3 class="text-xl font-semibold text-gray-800 mb-2">Export Data</h3>
-                    <p class="text-gray-600 mb-3">Download all your links and categories as a single JSON file.</p>
-                    <a href="export_data.php" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-5 rounded-md transition duration-200 inline-flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
-                        </svg>
-                        Export to JSON
-                    </a>
+        <!-- Data Import / Export Section -->
+        <div id="data-import-export-section" class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8">
+            <button type="button" class="w-full flex items-center justify-between text-2xl font-bold text-gray-800 mb-5 border-b pb-3 collapsible-toggle" data-target="#data-import-export-content" data-key="data-import-export-open">
+                <div class="flex items-center">
+                    <span class="color-display w-6 h-6 rounded-full border border-gray-300 mr-3 cursor-pointer" data-key="data-import-export-color" style="background-color: #000000;"></span>
+                    <span class="section-title" style="color: black;">Data Import / Export</span>
                 </div>
-                
-                <div>
-                    <h3 class="text-xl font-semibold text-gray-800 mb-2">Import Data</h3>
-                    <p class="text-gray-600 mb-3">Upload a JSON file to restore or update your links and categories. This will overwrite existing data.</p>
-                    <form id="import-form" method="POST" enctype="multipart/form-data" class="flex flex-col space-y-3">
-                        <input type="file" name="import_file" id="import_file" accept=".json" class="block w-full text-sm text-gray-500
-                            file:mr-4 file:py-2 file:px-4
-                            file:rounded-md file:border-0
-                            file:text-sm file:font-semibold
-                            file:bg-blue-50 file:text-blue-700
-                            hover:file:bg-blue-100" required>
-                        <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-5 rounded-md transition duration-200 inline-flex items-center">
+                <div class="color-palette hidden absolute z-10 bg-white shadow-lg rounded-md p-2 mt-1">
+                    <div class="flex space-x-2">
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-red-600" data-color="#DC2626"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-blue-600" data-color="#2563EB"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-green-600" data-color="#059669"></div>
+                        <div class="color-option w-6 h-6 rounded-full cursor-pointer bg-black" data-color="#000000"></div>
+                    </div>
+                </div>
+                <svg class="w-5 h-5 transition-transform transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+            </button>
+            <div id="data-import-export-content" class="space-y-4 hidden">
+                <div class="space-y-4">
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-800 mb-2">Export Data</h3>
+                        <p class="text-gray-600 mb-3">Download all your links and categories as a single JSON file.</p>
+                        <a href="export_data.php" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-5 rounded-md transition duration-200 inline-flex items-center">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+                                <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
                             </svg>
-                            Import from JSON
-                        </button>
-                    </form>
+                            Export to JSON
+                        </a>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-800 mb-2">Import Data</h3>
+                        <p class="text-gray-600 mb-3">Upload a JSON file to restore or update your links and categories. This will overwrite existing data.</p>
+                        <form id="import-form" method="POST" enctype="multipart/form-data" class="flex flex-col space-y-3">
+                            <input type="file" name="import_file" id="import_file" accept=".json" class="block w-full text-sm text-gray-500
+                                file:mr-4 file:py-2 file:px-4
+                                file:rounded-md file:border-0
+                                file:text-sm file:font-semibold
+                                file:bg-blue-50 file:text-blue-700
+                                hover:file:bg-blue-100" required>
+                            <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-5 rounded-md transition duration-200 inline-flex items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+                                </svg>
+                                Import from JSON
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -628,6 +774,83 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
 
         document.addEventListener('DOMContentLoaded', () => {
             console.log('DOMContentLoaded fired in admin.php.');
+
+            // --- Collapsible Sections Logic ---
+            const collapsibleToggles = document.querySelectorAll('.collapsible-toggle');
+            collapsibleToggles.forEach(toggle => {
+                const targetSelector = toggle.dataset.target;
+                const storageKey = 'admin_' + (toggle.dataset.key || targetSelector.replace(/[^a-zA-Z0-9]/g, '')) + '_open'; // Generate key from data-key or data-target
+                const content = document.querySelector(targetSelector);
+                const arrow = toggle.querySelector('svg');
+                const sectionTitleSpan = toggle.querySelector('.section-title');
+                const colorDisplay = toggle.querySelector('.color-display');
+                const colorPalette = toggle.querySelector('.color-palette');
+                const colorOptions = toggle.querySelectorAll('.color-option');
+                const colorStorageKey = 'admin_' + (colorDisplay ? colorDisplay.dataset.key : '') + '_color';
+
+
+                if (content && arrow) {
+                    // Initial state from localStorage
+                    const isOpen = localStorage.getItem(storageKey) === 'true';
+                    if (isOpen) {
+                        content.classList.remove('hidden');
+                        arrow.classList.add('rotate-180');
+                    } else {
+                        content.classList.add('hidden');
+                        arrow.classList.remove('rotate-180');
+                    }
+
+                    toggle.addEventListener('click', (e) => {
+                        // Check if the click originated from the color display or color palette
+                        if (colorDisplay && colorDisplay.contains(e.target) || colorPalette && colorPalette.contains(e.target)) {
+                            return; // Do not toggle collapsible if clicking on color picker
+                        }
+                        const isCurrentlyOpen = !content.classList.contains('hidden');
+                        if (isCurrentlyOpen) {
+                            content.classList.add('hidden');
+                            arrow.classList.remove('rotate-180');
+                            localStorage.setItem(storageKey, 'false');
+                        } else {
+                            content.classList.remove('hidden');
+                            arrow.classList.add('rotate-180');
+                            localStorage.setItem(storageKey, 'true');
+                        }
+                    });
+                }
+
+                // Color picker logic
+                if (colorDisplay && sectionTitleSpan && colorPalette && colorOptions) {
+                    // Load stored color on page load
+                    const storedColor = localStorage.getItem(colorStorageKey);
+                    if (storedColor) {
+                        sectionTitleSpan.style.color = storedColor;
+                        colorDisplay.style.backgroundColor = storedColor;
+                    }
+
+                    colorDisplay.addEventListener('click', (e) => {
+                        e.stopPropagation(); // Prevent collapsible from toggling
+                        colorPalette.classList.toggle('hidden');
+                    });
+
+                    colorOptions.forEach(option => {
+                        option.addEventListener('click', (e) => {
+                            e.stopPropagation(); // Prevent collapsible from toggling
+                            const selectedColor = e.target.dataset.color;
+                            sectionTitleSpan.style.color = selectedColor;
+                            colorDisplay.style.backgroundColor = selectedColor;
+                            localStorage.setItem(colorStorageKey, selectedColor);
+                            colorPalette.classList.add('hidden'); // Hide palette after selection
+                        });
+                    });
+
+                    // Hide color palette when clicking outside
+                    document.addEventListener('click', (e) => {
+                        if (!colorPalette.contains(e.target) && !colorDisplay.contains(e.target)) {
+                            colorPalette.classList.add('hidden');
+                        }
+                    });
+                }
+            });
 
             // Handle Import Form Submission via AJAX (Moved to the top)
             const importForm = document.getElementById('import-form');
