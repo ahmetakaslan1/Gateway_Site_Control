@@ -2,8 +2,28 @@
 session_start();
 
 // --- Configuration ---
-$valid_username = 'admin';
-$valid_password_hash = '$2y$10$PRyh2CYrk9hiM8g6t/CADOiQWb99z.t/FxRUCVjV4kn5p8pS/wazy'; // Hashed 'GucluSifre123'
+//? English
+//! Please enter your username and password , its hashed form. To do this, do the following.
+//! php must be installed. Paste the php command below into cmd.
+//! php -r "echo password_hash('WriteYourPasswordHere', PASSWORD_DEFAULT), PHP_EOL; 
+//! as a result, the hash of this password will be given to you. Copy it to the valid_password_hash sections"
+//? Türkçe
+//! Lütfen kullanıcı Adınızı ve şifrenizin hash halini girin. Bunu yapmak için aşağıdakileri yapın.
+//! php kurulu olmalıdır. bu php başlayan komutu cmd ye yapıştırın.
+//! php -r "echo password_hash('WriteYourPasswordHere', PASSWORD_DEFAULT), PHP_EOL; 
+//! sonuç olarak, bu şifrenin şifresi size verilecektir. Bunu valid_password_hash bölümlerine kopyalayın"
+
+
+// TODO: Fill these with your own credentials before deploying.
+// EN: Set your admin username and the password HASH you generated with the PHP CLI command below.
+// TR: Aşağıdaki PHP komutuyla ürettiğiniz şifre HASH değerini ve kullanıcı adınızı buraya girin.
+//     Windows PowerShell/CMD:
+//       php -r "echo password_hash('BurayaKendiSifreniziYazın', PASSWORD_DEFAULT), PHP_EOL;"
+//     macOS/Linux (bash/zsh):
+//       php -r "echo password_hash('BurayaKendiSifreniziYazın', PASSWORD_DEFAULT), PHP_EOL;"
+//     Not/Note: Çıktı $2y$ ile başlayan uzun bir hash olacaktır. Hash her üretimde farklı görünür; bu normaldir.
+$valid_username = '';
+$valid_password_hash = ''; 
 
 // --- Authentication Logic ---
 if (isset($_GET['logout'])) {
